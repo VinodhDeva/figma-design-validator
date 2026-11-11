@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>figma-design-validator: how it works</title>
+<style>
+:root{--bg:#f7f3ff;--surface:#fff;--ink:#21123f;--muted:#5d4f80;--line:#e2d8fa;--edge:#cbbcf2;--accent:#6d3fe0;--accent2:#a855f7;--deep:#2a1263;--soft:#efe8ff;--good:#0f7a55;--warn:#a04a06}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+header{background:linear-gradient(135deg,#1c0b4a 0%,#4a1fa8 55%,#7c3aed 100%);color:#fff;padding:56px 0 48px}
+header .kicker{font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.12;margin:10px 0 14px;text-wrap:balance}
+header p{max-width:720px;font-size:18px;margin:0;opacity:.92}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:32px}
+.stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:14px 18px}
+.stat b{display:block;font-size:28px;line-height:1.2}
+.stat span{font-size:14px;opacity:.88}
+nav{position:sticky;top:0;z-index:5;background:rgba(247,243,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav a{white-space:nowrap;text-decoration:none;color:var(--muted);font-size:14px;font-weight:600;padding:6px 12px;border-radius:99px}
+nav a:hover,nav a:focus-visible{background:var(--soft);color:var(--accent)}
+section{padding:52px 0 8px}
+.num{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.2;margin:6px 0 10px;text-wrap:balance}
+.lead{max-width:760px;color:var(--muted);margin:0 0 24px}
+.two>*,.grid3>*,.plat>*{min-width:0}
+section{scroll-margin-top:44px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 6px 24px rgba(74,31,168,.06)}
+
+/* 1. platforms */
+.plat{display:grid;gap:0;justify-items:center}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;width:100%}
+.box{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;text-align:center}
+.box b{display:block}
+.box span{font-size:13px;color:var(--muted)}
+.box.main{border-color:var(--accent);background:var(--soft);max-width:520px;width:100%}
+.pipe{width:4px;height:54px;border-radius:2px;background:repeating-linear-gradient(to bottom,var(--accent) 0 8px,transparent 8px 16px);background-size:4px 16px;animation:flowY 0.7s linear infinite}
+.pipe-label{font-size:13px;font-weight:600;color:var(--accent);background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:3px 12px;margin:-36px 0 14px;position:relative}
+@keyframes flowY{to{background-position:0 16px}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:700}
+tr:last-child td{border-bottom:0}
+.tablewrap{overflow-x:auto}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);border-radius:5px;padding:1px 5px}
+pre{margin:0;background:var(--deep);color:#eee6ff;border-radius:12px;padding:14px 16px;overflow-x:auto;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+pre .hl{color:#f0abfc;font-weight:700}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.note{font-size:14px;color:var(--muted);margin:12px 0 0}
+
+/* 2. animated flow */
+.tabs{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:14px}
+.tabs button{font:inherit;font-weight:700;border:0;background:transparent;color:var(--muted);padding:8px 18px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--accent);color:#fff}
+.stage{overflow-x:auto}
+.stage svg{display:block;width:100%;min-width:760px;height:auto}
+.node rect{fill:#fff;stroke:var(--line);stroke-width:1.5;transition:all .25s}
+.node .t{font-size:15px;font-weight:700;fill:var(--ink)}
+.node .s{font-size:12px;fill:var(--muted)}
+.node.on rect{fill:var(--soft);stroke:var(--accent);stroke-width:2.5;filter:drop-shadow(0 4px 10px rgba(109,63,224,.3))}
+.node.lock rect{stroke-dasharray:6 4}
+.edge{fill:none;stroke:var(--edge);stroke-width:2.5;transition:stroke .25s}
+.edge.on{stroke:var(--accent);stroke-dasharray:8 7;animation:dash .6s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-15}}
+.dot{fill:var(--accent2);filter:drop-shadow(0 0 6px rgba(168,85,247,.9))}
+.payload rect{fill:var(--deep)}
+.payload text{fill:#fff;font-size:12px;font-weight:700}
+.caption{display:flex;gap:14px;align-items:flex-start;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:12px;min-height:76px}
+.caption .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center}
+.caption p{margin:0;font-size:17px}
+.controls{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.controls button{font:inherit;font-weight:600;border:1.5px solid var(--line);background:#fff;color:var(--ink);padding:7px 14px;border-radius:10px;cursor:pointer}
+.controls button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.controls .pips{display:flex;gap:5px;margin-left:auto}
+.pips i{width:22px;height:6px;border-radius:3px;background:var(--line)}
+.pips i.on{background:var(--accent)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+
+/* 3. compare */
+.cmp th:nth-child(2),.cmp th:nth-child(3){width:38%}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 10px}
+.pill.a{background:var(--soft);color:var(--accent)}
+.pill.b{background:var(--deep);color:#fff}
+.use{border-left:5px solid var(--accent)}
+.use h3{margin:0 0 6px;font-size:18px}
+.use ul{margin:0;padding-left:20px}
+
+/* 4. bars */
+.bars{display:grid;gap:22px}
+.bar-row h3{margin:0 0 8px;font-size:16px}
+.bar{display:grid;grid-template-columns:96px 1fr 150px;gap:10px;align-items:center;font-size:14px;margin:5px 0}
+.track{background:var(--soft);border-radius:8px;height:22px;overflow:hidden}
+.fill{height:100%;border-radius:8px;width:0;transition:width 1.2s cubic-bezier(.2,.7,.2,1)}
+.fill.a{background:#b9a4ee}
+.fill.b{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.bar b{font-variant-numeric:tabular-nums}
+.save{color:var(--good);font-weight:700}
+.cost{color:var(--warn);font-weight:700}
+
+/* 5. safety */
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.grid3 h3{margin:0 0 6px;font-size:17px}
+.grid3 p{margin:0;color:var(--muted);font-size:15px}
+footer{margin-top:56px;padding:28px 0 40px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+@media (max-width:560px){.bar{grid-template-columns:70px 1fr}.bar>span:last-child{grid-column:2}}
+@media (prefers-reduced-motion:reduce){.pipe,.edge.on{animation:none}.fill{transition:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="kicker">System design · version 0.5.0</div>
+    <h1>figma-design-validator: does the built screen match the design?</h1>
+    <p>A small tool that AI coding assistants use to compare a running React app against its Figma design. It reports layout, color, typography, screenshot and accessibility differences.</p>
+    <div class="stats">
+      <div class="stat"><b>0 AI calls</b><span>inside the tool. Fixed rules do the comparing, so results repeat exactly.</span></div>
+      <div class="stat"><b>2 modes</b><span>Regular for everyday checks. Code mode for bulk work.</span></div>
+      <div class="stat"><b>Up to −98%</b><span>tokens on bulk results in code mode (measured).</span></div>
+      <div class="stat"><b>Read-only</b><span>toward your app. It never edits source code.</span></div>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="Sections">
+  <div class="wrap">
+    <a href="#platforms">1 Where it runs</a>
+    <a href="#flow">2 How it works</a>
+    <a href="#modes">3 The two modes</a>
+    <a href="#tokens">4 Token savings</a>
+    <a href="#safety">5 Safety</a>
+    <a href="system-design-lld.html" style="color:var(--accent)">Low-level design →</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="platforms">
+  <span class="num">1 · Where it runs</span>
+  <h2>One tool, every AI assistant that speaks MCP</h2>
+  <p class="lead">MCP (Model Context Protocol) is the standard way AI assistants plug in tools. The validator uses only that standard, so the same build works in Claude Code, Kiro and other clients. Nothing is specific to one vendor.</p>
+
+  <div class="card plat">
+    <div class="row">
+      <div class="box"><b>Claude Code</b><span>terminal, desktop, IDE</span></div>
+      <div class="box"><b>Kiro CLI</b><span>terminal</span></div>
+      <div class="box"><b>Kiro IDE</b><span>editor</span></div>
+      <div class="box"><b>Any MCP client</b><span>Cursor, VS Code and others</span></div>
+    </div>
+    <div class="pipe" aria-hidden="true"></div>
+    <div class="pipe-label">standard MCP · started with <code>npx</code></div>
+    <div class="box main"><b>figma-design-validator</b><span>runs on the developer's own machine, so it can open the local app</span></div>
+    <div class="pipe" aria-hidden="true"></div>
+    <div class="row" style="max-width:520px">
+      <div class="box"><b>Figma</b><span>the design: expected values</span></div>
+      <div class="box"><b>Your React app</b><span>the build: actual values</span></div>
+    </div>
+  </div>
+
+  <div class="two" style="margin-top:16px">
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:17px">Setup is the same two lines everywhere</h3>
+<pre>"command": "npx",
+"args": ["-y", "figma-design-validator"<span class="hl">, "--codemode"</span>]</pre>
+      <p class="note">The highlighted part is optional. It switches on code mode.</p>
+    </div>
+    <div class="card tablewrap">
+      <table>
+        <thead><tr><th>Platform</th><th>Config file</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Claude Code</td><td><code>.mcp.json</code></td><td>Connected and tested</td></tr>
+          <tr><td>Kiro CLI</td><td><code>.kiro/settings/mcp.json</code></td><td>Config loads; full run not yet tested</td></tr>
+          <tr><td>Kiro IDE</td><td><code>.kiro/settings/mcp.json</code></td><td>Same config; not yet tested</td></tr>
+          <tr><td>Other MCP clients</td><td>Client's own MCP config</td><td>Standard protocol, covered by automated tests</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="flow">
+  <span class="num">2 · How it works</span>
+  <h2>Follow one request, step by step</h2>
+  <p class="lead">Pick a mode and press Play. The moving dot is the data; its label shows what is being sent.</p>
+
+  <div class="card">
+    <div class="tabs" role="tablist" aria-label="Mode">
+      <button role="tab" id="tab-regular" aria-selected="true" aria-controls="stage">Regular mode</button>
+      <button role="tab" id="tab-code" aria-selected="false" aria-controls="stage">Code mode</button>
+    </div>
+    <div class="stage" id="stage" role="tabpanel"><svg id="svg" viewBox="0 0 1080 420" role="img" aria-labelledby="capText"></svg></div>
+    <div class="caption" aria-live="polite"><div class="n" id="capNum">1</div><p id="capText"></p></div>
+    <div class="controls">
+      <button id="prev">Back</button>
+      <button id="play" class="primary">Pause</button>
+      <button id="next">Next</button>
+      <div class="pips" id="pips" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<section id="modes">
+  <span class="num">3 · The two modes</span>
+  <h2>Same engine, two ways to use it</h2>
+  <p class="lead">Both modes run the same validation and give the same findings. They differ in how much data the AI assistant has to read.</p>
+
+  <div class="card tablewrap">
+    <table class="cmp">
+      <thead><tr><th></th><th><span class="pill a">Regular mode</span> (default)</th><th><span class="pill b">Code mode</span> (opt-in)</th></tr></thead>
+      <tbody>
+        <tr><td><b>How to turn it on</b></td><td>Nothing to do</td><td>Add <code>--codemode</code> to the setup</td></tr>
+        <tr><td><b>How the assistant works</b></td><td>Calls a tool, reads the whole result</td><td>Writes a short program that calls the tools and returns only the answer</td></tr>
+        <tr><td><b>Tools the assistant sees</b></td><td>6 validation tools</td><td>2 tools (find a function, run code), plus the 2 that write files</td></tr>
+        <tr><td><b>Large results</b></td><td>Go to the assistant in full</td><td>Stay in a locked sandbox; only the filtered answer comes back</td></tr>
+        <tr><td><b>Fixed cost per conversation</b></td><td>About 2,600 tokens of tool descriptions</td><td>About 1,100 tokens</td></tr>
+        <tr><td><b>Steps per question</b></td><td>2</td><td>3 (one extra to look up the function)</td></tr>
+        <tr><td><b>Extra install</b></td><td>None</td><td>Sandbox runtime (Deno, about 80 MB), downloaded once on first use</td></tr>
+        <tr><td><b>Findings and reports</b></td><td colspan="2">Identical. Code mode forwards every call to the same engine.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="two" style="margin-top:16px">
+    <div class="card use">
+      <h3><span class="pill a">Regular mode</span> is best for</h3>
+      <ul>
+        <li>Everyday checks: "does this page match Figma?"</li>
+        <li>Getting the HTML report after a change</li>
+        <li>Teams that want zero extra setup</li>
+      </ul>
+    </div>
+    <div class="card use" style="border-left-color:var(--deep)">
+      <h3><span class="pill b">Code mode</span> is best for</h3>
+      <ul>
+        <li>Bulk work: hundreds of elements in one go</li>
+        <li>Many screenshot comparisons, when only the failures matter</li>
+        <li>Long sessions where token cost adds up</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="tokens">
+  <span class="num">4 · Token savings</span>
+  <h2>Measured on three real workflows</h2>
+  <p class="lead">Tokens are what AI usage is billed in. These numbers come from the project's benchmark, run against the real tool. Shorter bar means cheaper.</p>
+  <div class="card bars" id="bars"></div>
+  <p class="note">Method: fixed scripted workflows, tokens estimated as characters ÷ 4, no AI model in the loop. Real sessions add the model's own reasoning on top. Code mode also takes one extra step when the assistant has to look up a function first.</p>
+</section>
+
+<section id="safety">
+  <span class="num">5 · Safety</span>
+  <h2>What it can and cannot do</h2>
+  <div class="grid3">
+    <div class="card"><h3>Your app is never edited</h3><p>The tool only reads the design and the running app. It writes only its own cache and report files. Any code fix is proposed to the developer and needs approval.</p></div>
+    <div class="card"><h3>Runs locally</h3><p>It runs on the developer's machine. The only outside service it contacts is Figma, to read the design, and only when a Figma token is set.</p></div>
+    <div class="card"><h3>Code mode is locked down</h3><p>Programs written by the AI run in a sandbox with no network, no files and no secrets. Every tool call is checked first, and anything that writes files needs the user's approval.</p></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">figma-design-validator 0.5.0 · <a href="system-design-lld.html" style="color:var(--accent)">Low-level design</a> · <code>npx -y figma-design-validator</code> · npmjs.com/package/figma-design-validator · github.com/VinodhDeva/figma-design-validator</div>
+</footer>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const W = 180, H = 78;
+// Each step: on = highlighted boxes, go = edges the dot travels ([id, reversed]), tag = dot label.
+const MODES = {
+  regular: {
+    nodes: [
+      { id: 'dev', x: 15, y: 171, t: 'Developer', s: 'asks a question' },
+      { id: 'ai', x: 232, y: 171, t: 'AI assistant', s: 'Claude Code · Kiro · other' },
+      { id: 'srv', x: 449, y: 171, t: 'Validator', s: '6 tools · on your machine' },
+      { id: 'figma', x: 690, y: 20, t: 'Figma design', s: 'expected values' },
+      { id: 'app', x: 690, y: 171, t: 'Your React app', s: 'opened in a real browser' },
+      { id: 'cmp', x: 690, y: 322, t: 'Rule engine', s: 'fixed rules, no AI' },
+      { id: 'rep', x: 890, y: 322, w: 175, t: 'report.html', s: 'readable summary' },
+    ],
+    edges: [['e1', 'dev', 'ai'], ['e2', 'ai', 'srv'], ['e3', 'srv', 'figma'], ['e4', 'srv', 'app'], ['e5', 'srv', 'cmp'], ['e6', 'cmp', 'rep']],
+    steps: [
+      { on: ['dev', 'ai'], go: [['e1']], tag: 'question', text: 'The developer asks in plain language: "Does the checkout page match the Figma design?"' },
+      { on: ['ai', 'srv'], go: [['e2']], tag: '1 tool call', text: 'The assistant calls one tool, validate_layout.' },
+      { on: ['srv', 'figma'], go: [['e3'], ['e3', 1]], tag: 'sizes · colors · fonts', text: 'The validator reads the expected sizes, colors and fonts from Figma. Results are cached, so Figma is not asked twice.' },
+      { on: ['srv', 'app'], go: [['e4'], ['e4', 1]], tag: 'measured values', text: 'It opens the running app in a real browser and measures the same elements. Only the requested elements are read, never the whole page.' },
+      { on: ['srv', 'cmp'], go: [['e5']], tag: 'expected vs actual', text: 'A rule engine compares the two. No AI is involved, so the same input always gives the same answer.' },
+      { on: ['cmp', 'rep'], go: [['e6']], tag: 'issues', text: 'If there are issues, a readable HTML report is written for people.' },
+      { on: ['srv', 'ai'], go: [['e2', 1]], tag: 'mismatches only', text: 'Only the mismatches go back to the assistant. Passing checks are just a count, which keeps the answer small.' },
+      { on: ['ai', 'dev'], go: [['e1', 1]], tag: 'answer + proposed fixes', text: 'The assistant explains what differs and proposes fixes. It changes code only after the developer approves.' },
+    ],
+  },
+  code: {
+    nodes: [
+      { id: 'dev', x: 15, y: 100, t: 'Developer', s: 'asks for bulk work' },
+      { id: 'ai', x: 232, y: 100, t: 'AI assistant', s: 'writes a short program' },
+      { id: 'sbx', x: 449, y: 100, t: 'Sandbox', s: 'no network, files or secrets', lock: 1 },
+      { id: 'brg', x: 666, y: 100, t: 'Safety bridge', s: 'checks every call' },
+      { id: 'srv', x: 883, y: 100, t: 'Validator', s: 'same 6 tools' },
+      { id: 'data', x: 449, y: 290, t: 'Full result: 70 KB', s: 'stays here, gets filtered', lock: 1 },
+    ],
+    edges: [['e1', 'dev', 'ai'], ['e2', 'ai', 'sbx'], ['e3', 'sbx', 'brg'], ['e4', 'brg', 'srv'], ['e5', 'sbx', 'data', 'v']],
+    steps: [
+      { on: ['dev', 'ai'], go: [['e1']], tag: 'question', text: 'The developer asks for bulk work: "Check all 1,000 rows of this list."' },
+      { on: ['ai', 'sbx'], go: [['e2']], tag: 'a short program', text: 'Instead of calling tools one by one, the assistant writes a short program that does the whole job.' },
+      { on: ['sbx', 'brg'], go: [['e3']], tag: 'tool request', text: 'The program runs in a locked sandbox. It cannot reach the network, files or secrets. All it can do is ask the bridge for a tool.' },
+      { on: ['brg', 'srv'], go: [['e4']], tag: 'checked call', text: 'The bridge checks every call: valid input, local addresses only, and user approval for anything that writes files.' },
+      { on: ['srv', 'brg', 'sbx'], go: [['e4', 1], ['e3', 1]], tag: 'full result · 70 KB', text: 'The same validator does the work and returns the full result: about 70 KB for 1,000 rows.' },
+      { on: ['sbx', 'data'], go: [['e5']], tag: 'filter in place', text: 'The big result stays inside the sandbox. The program filters it down to the rows that are wrong.' },
+      { on: ['sbx', 'ai'], go: [['e2', 1]], tag: 'answer · ~300 tokens', text: 'Only the answer goes back: about 300 tokens instead of about 17,700.' },
+      { on: ['ai', 'dev'], go: [['e1', 1]], tag: 'same answer', text: 'The developer gets the same answer as in regular mode, at a fraction of the token cost.' },
+    ],
+  },
+};
+
+const svg = document.getElementById('svg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let mode = 'regular', step = 0, playing = !reduce, run = 0, timer;
+
+const el = (name, attrs, text) => {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+function build() {
+  const m = MODES[mode];
+  svg.replaceChildren();
+  const byId = Object.fromEntries(m.nodes.map((n) => [n.id, n]));
+  for (const [id, a, b, dir] of m.edges) {
+    const A = byId[a], B = byId[b], aw = A.w || W;
+    let d;
+    if (dir === 'v') d = `M${A.x + aw / 2} ${A.y + H} L${B.x + (B.w || W) / 2} ${B.y}`;
+    else {
+      const x1 = A.x + aw, y1 = A.y + H / 2, x2 = B.x, y2 = B.y + H / 2, mx = (x1 + x2) / 2;
+      d = `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
+    }
+    svg.append(el('path', { id, class: 'edge', d }));
+  }
+  for (const n of m.nodes) {
+    const g = el('g', { id: 'n-' + n.id, class: 'node' + (n.lock ? ' lock' : '') });
+    const w = n.w || W;
+    g.append(el('rect', { x: n.x, y: n.y, width: w, height: H, rx: 14 }));
+    g.append(el('text', { class: 't', x: n.x + w / 2, y: n.y + 33, 'text-anchor': 'middle' }, n.t));
+    g.append(el('text', { class: 's', x: n.x + w / 2, y: n.y + 54, 'text-anchor': 'middle' }, n.s));
+    svg.append(g);
+  }
+  const p = el('g', { id: 'payload', class: 'payload', visibility: 'hidden' });
+  p.append(el('rect', { id: 'pr', height: 22, rx: 11, y: -46 }), el('text', { id: 'pt', y: -31, 'text-anchor': 'middle' }), el('circle', { class: 'dot', r: 8 }));
+  svg.append(p);
+  const pips = document.getElementById('pips');
+  pips.replaceChildren(...m.steps.map(() => document.createElement('i')));
+}
+
+function movePayload(pt, tag) {
+  const p = svg.getElementById('payload'), t = svg.getElementById('pt'), r = svg.getElementById('pr');
+  t.textContent = tag;
+  const w = t.getComputedTextLength() + 22;
+  // Keep the label inside the drawing near its edges.
+  const x = Math.min(Math.max(pt.x, w / 2 + 4), 1080 - w / 2 - 4);
+  r.setAttribute('width', w);
+  r.setAttribute('x', x - pt.x - w / 2);
+  t.setAttribute('x', x - pt.x);
+  p.setAttribute('transform', `translate(${pt.x} ${pt.y})`);
+  p.setAttribute('visibility', 'visible');
+}
+
+function travel(path, reversed, tag, ms, id) {
+  return new Promise((resolve) => {
+    const len = path.getTotalLength(), t0 = performance.now();
+    const frame = (now) => {
+      if (id !== run) return resolve(false);
+      const t = Math.min(1, (now - t0) / ms), k = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+      movePayload(path.getPointAtLength(reversed ? len * (1 - k) : len * k), tag);
+      t < 1 ? requestAnimationFrame(frame) : resolve(true);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+async function show(i) {
+  const m = MODES[mode];
+  step = (i + m.steps.length) % m.steps.length;
+  const id = ++run;
+  clearTimeout(timer);
+  const s = m.steps[step];
+  svg.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
+  s.on.forEach((n) => svg.getElementById('n-' + n).classList.add('on'));
+  s.go.forEach(([e]) => svg.getElementById(e).classList.add('on'));
+  document.getElementById('capNum').textContent = step + 1;
+  document.getElementById('capText').textContent = s.text;
+  [...document.getElementById('pips').children].forEach((p, k) => p.classList.toggle('on', k <= step));
+  if (reduce) {
+    const [e, rev] = s.go[s.go.length - 1], path = svg.getElementById(e);
+    movePayload(path.getPointAtLength(rev ? 0 : path.getTotalLength()), s.tag);
+  } else {
+    for (const [e, rev] of s.go) if (!(await travel(svg.getElementById(e), rev, s.tag, 1100, id))) return;
+  }
+  if (playing && id === run) timer = setTimeout(() => show(step + 1), 2600);
+}
+
+function setMode(next) {
+  mode = next;
+  for (const k of ['regular', 'code']) document.getElementById('tab-' + k).setAttribute('aria-selected', k === mode);
+  build();
+  show(0);
+}
+const playBtn = document.getElementById('play');
+const setPlaying = (v) => { playing = v; playBtn.textContent = v ? 'Pause' : 'Play'; };
+setPlaying(playing);
+playBtn.onclick = () => { setPlaying(!playing); playing ? show(step + 1) : clearTimeout(timer); };
+document.getElementById('next').onclick = () => { setPlaying(false); show(step + 1); };
+document.getElementById('prev').onclick = () => { setPlaying(false); show(step - 1); };
+document.getElementById('tab-regular').onclick = () => setMode('regular');
+document.getElementById('tab-code').onclick = () => setMode('code');
+setMode('regular');
+
+// Benchmark numbers from bench/codemode-results.md.
+const BENCH = [
+  { name: 'Check 1,000 list rows, find the wrong ones', a: 20278, b: 1395, note: '−93%', why: 'The 70 KB result never reaches the assistant.' },
+  { name: 'Compare 8 screenshots, list the failures', a: 3280, b: 1302, note: '−60%', why: 'One program replaces 8 separate results.' },
+  { name: 'Everyday validation of one page', a: 2871, b: 1542, note: '−46%', why: 'Saving comes only from the shorter tool list. The result is already small, so regular mode is the better fit here.', cost: 1 },
+];
+const max = Math.max(...BENCH.map((r) => r.a));
+document.getElementById('bars').innerHTML = BENCH.map((r) => `
+  <div class="bar-row">
+    <h3>${r.name}</h3>
+    <div class="bar"><span>Regular</span><div class="track"><div class="fill a" data-w="${(r.a / max) * 100}"></div></div><span><b>${r.a.toLocaleString('en')}</b> tokens</span></div>
+    <div class="bar"><span>Code mode</span><div class="track"><div class="fill b" data-w="${Math.max(1.5, (r.b / max) * 100)}"></div></div><span><b>${r.b.toLocaleString('en')}</b> <span class="${r.cost ? 'cost' : 'save'}">${r.note}</span></span></div>
+    <p class="note" style="margin-top:4px">${r.why}</p>
+  </div>`).join('');
+const grow = () => document.querySelectorAll('.fill').forEach((f) => (f.style.width = f.dataset.w + '%'));
+'IntersectionObserver' in window
+  ? new IntersectionObserver((es, o) => es.some((e) => e.isIntersecting) && (grow(), o.disconnect()), { threshold: 0.2 }).observe(document.getElementById('bars'))
+  : grow();
+</script>
+</body>
+</html>

@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>figma-design-validator: low-level design</title>
+<style>
+:root{--bg:#f7f3ff;--surface:#fff;--ink:#21123f;--muted:#5d4f80;--line:#e2d8fa;--edge:#cbbcf2;--accent:#6d3fe0;--accent2:#a855f7;--deep:#2a1263;--soft:#efe8ff;--good:#0f7a55;--warn:#a04a06;--bad:#b4234a}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header{background:linear-gradient(135deg,#1c0b4a 0%,#4a1fa8 55%,#7c3aed 100%);color:#fff;padding:48px 0 40px}
+header .kicker{font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+header a{color:#f5d0fe}
+h1{font-size:clamp(28px,4.2vw,42px);line-height:1.12;margin:10px 0 12px;text-wrap:balance}
+header p{max-width:780px;font-size:17px;margin:0;opacity:.92}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.facts span{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:5px 14px;font-size:14px}
+nav{position:sticky;top:0;z-index:5;background:rgba(247,243,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav a{white-space:nowrap;text-decoration:none;color:var(--muted);font-size:13px;font-weight:600;padding:6px 10px;border-radius:99px}
+nav a:hover,nav a:focus-visible{background:var(--soft);color:var(--accent)}
+section{padding:48px 0 4px;scroll-margin-top:44px}
+.num{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+h2{font-size:clamp(22px,2.8vw,30px);line-height:1.2;margin:6px 0 10px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 8px}
+.lead{max-width:820px;color:var(--muted);margin:0 0 22px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 6px 24px rgba(74,31,168,.06);min-width:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.two>*,.three>*{min-width:0}
+.gap{margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
+.tablewrap{overflow-x:auto}
+code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);border-radius:5px;padding:1px 5px}
+pre{margin:0;background:var(--deep);color:#eee6ff;border-radius:12px;padding:14px 16px;overflow-x:auto;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+pre .k{color:#f0abfc}pre .c{color:#b8a6e6}pre .s{color:#a7f3d0}
+.note{font-size:14px;color:var(--muted);margin:10px 0 0}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:99px;padding:1px 9px;margin-right:4px;white-space:nowrap}
+.tag.r{background:var(--soft);color:var(--accent)}
+.tag.w{background:#fff1e6;color:var(--warn)}
+.tag.cm{background:var(--deep);color:#fff}
+.tag.x{background:#fde8ee;color:var(--bad)}
+
+/* module map */
+.layer{border:1.5px dashed var(--edge);border-radius:16px;padding:14px;margin-bottom:12px}
+.layer>b{display:block;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
+.mod{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;transition:border-color .2s,transform .2s}
+.mod:hover{border-color:var(--accent);transform:translateY(-2px)}
+.mod .f{font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--deep)}
+.mod .l{float:right;font-size:11.5px;color:var(--muted)}
+.mod p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.layer.cm{border-color:var(--deep)}
+.layer.cm>b{color:var(--deep)}
+
+/* process diagram */
+.proc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:stretch}
+.pbox{border-radius:14px;padding:12px 14px;border:1.5px solid var(--line);background:#fff;position:relative}
+.pbox b{display:block;font-size:14.5px}
+.pbox span{font-size:12.5px;color:var(--muted)}
+.pbox.hot{border-color:var(--accent);background:var(--soft)}
+.pbox.lock{border:2px dashed var(--accent)}
+.arrow{display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:700;font-size:12px;text-align:center}
+.arrow i{display:block;height:3px;width:100%;margin:6px 0;background:repeating-linear-gradient(90deg,var(--accent) 0 8px,transparent 8px 14px);background-size:14px 3px;animation:flowX .6s linear infinite}
+@keyframes flowX{to{background-position:14px 0}}
+
+/* sequence */
+.tabs{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{font:inherit;font-size:14px;font-weight:700;border:0;background:transparent;color:var(--muted);padding:7px 14px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--accent);color:#fff}
+.seqwrap{overflow-x:auto;border-radius:12px;border:1px solid var(--line);background:#fcfaff}
+.seqwrap svg{display:block;min-width:980px;width:100%;height:auto}
+.lane rect{fill:#fff;stroke:var(--accent);stroke-width:1.5}
+.lane text{font-size:12.5px;font-weight:700;fill:var(--ink)}
+.lane .sub{font-size:10.5px;font-weight:500;fill:var(--muted)}
+.life{stroke:var(--edge);stroke-width:1.5;stroke-dasharray:5 5}
+.msg line,.msg path{stroke:var(--edge);stroke-width:1.6;fill:none}
+.msg text{font-size:11.5px;fill:#a397c2}
+.msg .no{font-size:10.5px;font-weight:700}
+.msg polygon{fill:var(--edge)}
+.msg.done line,.msg.done path{stroke:#9f86e8}
+.msg.done polygon{fill:#9f86e8}
+.msg.done text{fill:var(--muted)}
+.msg.on line,.msg.on path{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:8 6;animation:dash .6s linear infinite}
+.msg.on polygon{fill:var(--accent)}
+.msg.on text{fill:var(--ink);font-weight:700}
+.msg.ret line{stroke-dasharray:4 4}
+@keyframes dash{to{stroke-dashoffset:-14}}
+.dot{fill:var(--accent2);filter:drop-shadow(0 0 6px rgba(168,85,247,.9))}
+.caption{display:flex;gap:14px;align-items:flex-start;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px;min-height:84px}
+.caption .n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px}
+.caption p{margin:0;font-size:15.5px}
+.caption code{background:#fff}
+.controls{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.controls button{font:inherit;font-weight:600;border:1.5px solid var(--line);background:#fff;color:var(--ink);padding:7px 14px;border-radius:10px;cursor:pointer}
+.controls button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.controls .count{margin-left:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+
+/* decision chain */
+.chain{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.step{flex:1 1 170px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;position:relative;opacity:.45;transition:opacity .4s,border-color .4s,background .4s}
+.step.lit{opacity:1;border-color:var(--accent);background:var(--soft)}
+.step b{display:block;font-size:14px}
+.step span{font-size:12.5px;color:var(--muted)}
+.step .k{position:absolute;top:-10px;left:10px;font-size:11px;font-weight:700;background:var(--accent);color:#fff;border-radius:99px;padding:1px 8px}
+
+/* rules scale */
+.scale{display:flex;height:34px;border-radius:10px;overflow:hidden;font-size:12.5px;font-weight:700;margin:10px 0 6px}
+.scale div{display:grid;place-items:center;color:#fff;text-align:center;padding:0 6px}
+.scale .p{background:var(--good);flex:1}
+.scale .w{background:#d97706;flex:1}
+.scale .m{background:#c2410c;flex:1.2}
+.scale .h{background:var(--bad);flex:1.2}
+.scale-l{display:flex;font-size:12px;color:var(--muted)}
+.scale-l span{flex:1}
+
+footer{margin-top:52px;padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer a{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.arrow i,.msg.on line,.msg.on path{animation:none}html{scroll-behavior:auto}.step{transition:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="kicker">Low-level design · version 0.5.0 · for engineers</div>
+    <h1>figma-design-validator: low-level design</h1>
+    <p>Modules, processes, data shapes, tool contracts, the validation pipeline step by step, the comparison rules, and how code mode's sandbox and bridge work. For the high-level, stakeholder view, see the <a href="system-design.html">system design overview</a>.</p>
+    <div class="facts">
+      <span>TypeScript · Node ≥ 22.18</span><span>MCP over stdio</span><span>Playwright + axe-core</span><span>pixelmatch</span><span>Deno sandbox (code mode)</span><span>~2,600 lines in <code style="background:rgba(255,255,255,.15);color:#fff">src/</code></span>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="Sections">
+  <div class="wrap">
+    <a href="#modules">1 Modules</a><a href="#processes">2 Processes</a><a href="#data">3 Data model</a><a href="#contracts">4 Tool contracts</a><a href="#sequences">5 Sequences</a><a href="#design">6 Design sources</a><a href="#browser">7 Browser inspection</a><a href="#rules">8 Rules engine</a><a href="#screens">9 Screenshot diff</a><a href="#cache">10 Caching &amp; reports</a><a href="#codemode">11 Code mode internals</a><a href="#failures">12 Failure handling</a><a href="#security">13 Security</a><a href="#build">14 Build &amp; release</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<!-- 1 -->
+<section id="modules">
+  <span class="num">1 · Modules</span>
+  <h2>Source layout and responsibilities</h2>
+  <p class="lead">One npm package. The engines (design, browser, comparison, report) don't import each other; <code>validate.ts</code> wires them together. Code mode sits beside the regular server and only talks to it over MCP. Line counts are from <code>src/</code> at 0.5.0.</p>
+
+  <div class="layer"><b>Entry and MCP surface</b>
+    <div class="mods">
+      <div class="mod"><span class="l">30</span><div class="f">index.ts</div><p>stdio entry. <code>--version</code>, <code>--codemode</code> switch, shutdown closes the browser.</p></div>
+      <div class="mod"><span class="l">255</span><div class="f">server.ts</div><p><code>createServer()</code>: the 6 tools, zod input schemas, error wrapping, <code>VERSION</code>.</p></div>
+    </div>
+  </div>
+  <div class="layer"><b>Pipeline and configuration</b>
+    <div class="mods">
+      <div class="mod"><span class="l">136</span><div class="f">validate.ts</div><p><code>runValidation()</code>, <code>screenshotComponent()</code>, <code>summarize()</code>.</p></div>
+      <div class="mod"><span class="l">140</span><div class="f">config.ts</div><p>Config schema, defaults, <code>forViewport()</code>, <code>tolerancesFor()</code>, <code>screenshotFor()</code>.</p></div>
+      <div class="mod"><span class="l">111</span><div class="f">types.ts</div><p><code>StyleProps</code>, <code>Finding</code>, <code>ValidationConfig</code> and related types.</p></div>
+      <div class="mod"><span class="l">95</span><div class="f">draft.ts</div><p><code>draftConfig()</code>: page elements + Figma layers → <code>*.draft.json</code>.</p></div>
+    </div>
+  </div>
+  <div class="layer"><b>Engines</b>
+    <div class="mods">
+      <div class="mod"><span class="l">284</span><div class="f">design/figma.ts</div><p><code>FigmaAdapter</code>: REST, cache, spec-file fallback, <code>extractProps()</code>, PNG export.</p></div>
+      <div class="mod"><span class="l">104</span><div class="f">design/match.ts</div><p>Layer collection, name tokens, scoring, one-to-one matching.</p></div>
+      <div class="mod"><span class="l">319</span><div class="f">browser/inspector.ts</div><p>Shared Chromium, <code>inspectUI()</code>, <code>runAxe()</code>, <code>captureScreenshot()</code>, <code>listCandidates()</code>.</p></div>
+      <div class="mod"><span class="l">92</span><div class="f">compare/layout.ts</div><p><code>compareProps()</code>: tolerance rules and severities.</p></div>
+      <div class="mod"><span class="l">47</span><div class="f">compare/color.ts</div><p>Parse, normalize to hex, channel distance.</p></div>
+      <div class="mod"><span class="l">100</span><div class="f">compare/screenshot.ts</div><p><code>flatten()</code>, <code>compareImages()</code>: pixelmatch + diff box.</p></div>
+      <div class="mod"><span class="l">68</span><div class="f">report/report.ts</div><p><code>toJson()</code>, <code>toMarkdown()</code>, <code>writeReports()</code>.</p></div>
+      <div class="mod"><span class="l">111</span><div class="f">report/html.ts</div><p><code>toHtml()</code>: self-contained summary page.</p></div>
+      <div class="mod"><span class="l">64</span><div class="f">cache.ts</div><p><code>FileCache</code> (disk, TTL), <code>MemoryCache</code> (process, TTL).</p></div>
+    </div>
+  </div>
+  <div class="layer cm"><b>Code mode (<code>--codemode</code>)</b>
+    <div class="mods">
+      <div class="mod"><span class="l">52</span><div class="f">codemode/cli.ts</div><p>Arg parsing, <code>generate [--check]</code>, default upstream = own server.</p></div>
+      <div class="mod"><span class="l">37</span><div class="f">codemode/upstream.ts</div><p>MCP client to the adopted server. The only <code>callTool</code> path.</p></div>
+      <div class="mod"><span class="l">120</span><div class="f">codemode/server.ts</div><p><code>search_tools</code>, <code>execute_code</code>, pass-through tools, elicitation.</p></div>
+      <div class="mod"><span class="l">105</span><div class="f">codemode/bridge.ts</div><p>Per-call policy checks, then forward.</p></div>
+      <div class="mod"><span class="l">202</span><div class="f">codemode/sandbox.ts</div><p>Deno install-on-use, prelude, IPC, limits, stack mapping.</p></div>
+      <div class="mod"><span class="l">139</span><div class="f">codemode/generate.ts<br>codemode/schema-to-ts.ts</div><p>Typed wrappers from live <code>listTools()</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section id="processes">
+  <span class="num">2 · Processes</span>
+  <h2>What runs where</h2>
+  <p class="lead">Everything runs on the developer's machine. The MCP client starts the server as a child process and talks JSON-RPC over its stdin/stdout. stdout carries only protocol; logs go to stderr.</p>
+  <div class="card">
+    <h3><span class="tag r">Regular mode</span> 2 processes</h3>
+    <div class="proc">
+      <div class="pbox"><b>MCP client</b><span>Claude Code, Kiro, …</span></div>
+      <div class="arrow"><div>stdio JSON-RPC<i></i></div></div>
+      <div class="pbox hot"><b>node dist/index.js</b><span>MCP server · pipeline · caches</span></div>
+      <div class="arrow"><div>CDP<i></i></div></div>
+      <div class="pbox"><b>Headless Chromium</b><span>one per process, launched lazily; a fresh context per viewport</span></div>
+    </div>
+    <p class="note">Browser lookup on first use: Playwright's Chromium → installed Chrome → installed Edge → install Playwright's Chromium once, then retry.</p>
+  </div>
+  <div class="card gap">
+    <h3><span class="tag cm">Code mode</span> 4 processes</h3>
+    <div class="proc">
+      <div class="pbox"><b>MCP client</b><span>sees 4 tools</span></div>
+      <div class="arrow"><div>stdio<i></i></div></div>
+      <div class="pbox hot"><b>node dist/index.js --codemode</b><span>code mode server · bridge · sandbox runner</span></div>
+      <div class="arrow"><div>stdio (MCP client)<i></i></div></div>
+      <div class="pbox"><b>node dist/index.js</b><span>the regular server, unchanged, plus its Chromium</span></div>
+    </div>
+    <div class="proc" style="margin-top:12px;max-width:640px">
+      <div class="pbox lock"><b>deno run … main.ts</b><span>one per <code>execute_code</code> call; no permissions, empty environment</span></div>
+      <div class="arrow"><div>stdout ⇄ stdin JSON lines<i></i></div></div>
+      <div class="pbox hot"><b>sandbox runner</b><span>inside the code mode process</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="data">
+  <span class="num">3 · Data model</span>
+  <h2>The shapes everything passes around</h2>
+  <p class="lead">Design values and browser values are both normalized into one <code>StyleProps</code> shape, so comparison is a field-by-field rule check. Numbers are CSS px; colors are lowercase <code>#rrggbb</code> or <code>#rrggbbaa</code>.</p>
+  <div class="two">
+    <div class="card"><h3>StyleProps (22 optional fields)</h3>
+<pre><span class="k">interface</span> StyleProps {
+  width, height, x, y
+  paddingTop, paddingRight, paddingBottom, paddingLeft
+  gap        <span class="c">// flex main-axis spacing</span>
+  rowGap, columnGap
+  borderRadius, borderWidth, borderColor
+  color, backgroundColor
+  fontFamily, fontSize, fontWeight
+  lineHeight, letterSpacing, textAlign
+  opacity
+}</pre></div>
+    <div class="card"><h3>Finding and ValidationRun</h3>
+<pre><span class="k">interface</span> Finding {
+  component: string; property: string
+  expected: string | number | <span class="k">null</span>
+  actual:   string | number | <span class="k">null</span>
+  status:   <span class="s">'FAIL'</span> | <span class="s">'WARNING'</span>   <span class="c">// passes are not listed</span>
+  severity: <span class="s">'low'</span> | <span class="s">'medium'</span> | <span class="s">'high'</span>
+  viewport?: string
+}
+<span class="k">interface</span> ValidationRun {
+  summary: { status, checked, failed, warnings }
+  mode: <span class="s">'quick'</span> | <span class="s">'deep'</span>
+  designSource: <span class="s">'figma'</span> | <span class="s">'figma-cache'</span> | <span class="s">'spec-file'</span> | <span class="s">'config'</span> | <span class="s">'none'</span>
+  viewports: string[]; findings: Finding[]
+  screenshots?: ScreenshotDiff[]; warnings: string[]
+}</pre></div>
+  </div>
+  <div class="card gap"><h3>ValidationConfig (<code>ui-validation.config.json</code>, validated with zod)</h3>
+<pre><span class="k">interface</span> ValidationConfig {
+  baseUrl: string                      <span class="c">// the app under test, e.g. http://localhost:5173</span>
+  viewports: { name, width, height }[] <span class="c">// quick mode uses only the first</span>
+  figma?: { fileKey, frameNodeId?, cacheTtlHours? }
+  designSpecPath?: string              <span class="c">// offline design values or a saved /nodes response</span>
+  tolerances: Tolerances; screenshot: { threshold, maxDiffRatio }
+  quickProperties: PropName[]; cacheDir: string; outputDir: string
+  components: {
+    name, selector, path?, figmaNodeId?, expected?, reference?,
+    ignore?, tolerances?, screenshot?,          <span class="c">// per-component overrides</span>
+    responsive?: { [viewport]: { figmaNodeId?, expected?, reference? } }
+  }[]
+}</pre>
+    <p class="note">Unknown keys inside components, <code>expected</code>, <code>tolerances</code> and <code>responsive</code> are rejected, so typos fail at load time. Relative paths resolve from the config file's folder.</p>
+  </div>
+</section>
+
+<!-- 4 -->
+<section id="contracts">
+  <span class="num">4 · Tool contracts</span>
+  <h2>The MCP tools</h2>
+  <p class="lead">Every tool returns one text block with compact JSON (or Markdown when asked). Errors return <code>isError: true</code> with an <code>Error: …</code> message and never crash the server.</p>
+  <div class="card tablewrap">
+    <table>
+      <thead><tr><th>Tool</th><th>Mode</th><th>Key inputs</th><th>Returns</th><th>Side effects</th></tr></thead>
+      <tbody>
+        <tr><td><code>inspect_design</code></td><td><span class="tag r">regular</span></td><td><code>components?</code>, <code>viewport?</code>, <code>refresh?</code></td><td>Expected props + 2-level child names per component, <code>source</code></td><td>Writes Figma cache</td></tr>
+        <tr><td><code>inspect_ui</code></td><td><span class="tag r">regular</span></td><td>config <code>components</code>, or <code>url</code> + <code>selectors</code>; <code>viewport</code>, <code>properties?</code>, <code>accessibility?</code></td><td>Normalized props per selector; axe violations</td><td>None</td></tr>
+        <tr><td><code>validate_layout</code></td><td><span class="tag r">regular</span></td><td><code>mode</code>, <code>components?</code>, <code>viewports?</code>; or direct <code>expected</code> + <code>actual</code></td><td>Summary + mismatches; <code>report</code> path when not PASS</td><td>Writes <code>report.*</code> on issues</td></tr>
+        <tr><td><code>compare_screenshots</code></td><td><span class="tag r">regular</span></td><td>two PNG paths, or a config <code>component</code>; <code>threshold</code>, <code>maxDiffRatio</code>, <code>viewport</code>, <code>background</code></td><td>Status, diff ratio, diff box, size mismatch</td><td>Writes capture + diff PNG</td></tr>
+        <tr><td><code>generate_report</code></td><td><span class="tag r">regular</span></td><td><code>mode</code>, or <code>findings</code> to format; <code>format</code>, <code>name</code></td><td>JSON summary or Markdown; file paths</td><td>Writes <code>.html</code>, <code>.json</code>, <code>.md</code></td></tr>
+        <tr><td><code>draft_config</code></td><td><span class="tag r">regular</span></td><td><code>baseUrl</code>, <code>path</code>, <code>frameNodeId?</code>, <code>output</code> (<code>*.draft.json</code>)</td><td>Matched components with scores, unmatched layers</td><td>Writes the draft file only</td></tr>
+        <tr><td><code>search_tools</code></td><td><span class="tag cm">code mode</span></td><td><code>query?</code>, <code>detail</code>: name / signature / full, <code>limit</code></td><td>Function names, one-line signatures, or typed wrappers</td><td>None</td></tr>
+        <tr><td><code>execute_code</code></td><td><span class="tag cm">code mode</span></td><td><code>code</code>: body of an async function</td><td>Logs + <code>=&gt; return value</code>, capped at 8 KB</td><td>Whatever the called tools do, after checks</td></tr>
+      </tbody>
+    </table>
+    <p class="note">In code mode, <code>generate_report</code> and <code>draft_config</code> are also exposed directly (pass-through), so the client's own permission prompt applies to them.</p>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="sequences">
+  <span class="num">5 · Sequences</span>
+  <h2>One call, message by message</h2>
+  <p class="lead">Choose a flow and press Play, or step through with Next. The highlighted arrow is the current message; the caption names the function and what it does.</p>
+  <div class="card">
+    <div class="tabs" role="tablist" aria-label="Flow">
+      <button role="tab" id="t-regular" aria-selected="true">validate_layout · regular mode</button>
+      <button role="tab" id="t-code" aria-selected="false">execute_code · code mode</button>
+    </div>
+    <div class="seqwrap"><svg id="seq" role="img" aria-labelledby="capText"></svg></div>
+    <div class="caption" aria-live="polite"><div class="n" id="capNum">1</div><p id="capText"></p></div>
+    <div class="controls">
+      <button id="prev">Back</button><button id="play" class="primary">Pause</button><button id="next">Next</button>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="design">
+  <span class="num">6 · Design sources</span>
+  <h2>How expected values are resolved</h2>
+  <p class="lead"><code>FigmaAdapter.inspect()</code> tries each source in order and never throws for an unavailable one; it records a warning and moves on. Inline <code>expected</code> is merged last, so it always wins. <code>ignore</code> removes props after the merge.</p>
+  <div class="card">
+    <div class="chain" id="chain">
+      <div class="step"><span class="k">1</span><b>Figma cache</b><span>Fresh <code>/nodes</code> response on disk, keyed by file key + sorted node ids; TTL <code>cacheTtlHours</code> (24 h).</span></div>
+      <div class="step"><span class="k">2</span><b>Figma REST API</b><span><code>GET /v1/files/:key/nodes?ids=…&amp;depth=4</code> with <code>FIGMA_TOKEN</code>. Saved to the cache.</span></div>
+      <div class="step"><span class="k">3</span><b>Spec file</b><span><code>designSpecPath</code>: a <code>{components:{…}}</code> map, or a saved <code>/nodes</code> response.</span></div>
+      <div class="step"><span class="k">4</span><b>Inline expected</b><span>Component <code>expected</code> values, merged on top of whatever was found.</span></div>
+    </div>
+  </div>
+  <div class="card gap tablewrap"><h3>Figma node → StyleProps mapping (<code>extractProps</code>)</h3>
+    <table>
+      <thead><tr><th>Prop</th><th>From the Figma node</th></tr></thead>
+      <tbody>
+        <tr><td><code>width</code>, <code>height</code></td><td><code>absoluteBoundingBox</code></td></tr>
+        <tr><td><code>x</code>, <code>y</code></td><td>Box minus the <code>frameNodeId</code> frame's box (only when a frame is set)</td></tr>
+        <tr><td><code>padding*</code></td><td><code>paddingTop/Right/Bottom/Left</code></td></tr>
+        <tr><td><code>gap</code></td><td><code>itemSpacing</code> of a HORIZONTAL or VERTICAL auto-layout frame</td></tr>
+        <tr><td><code>rowGap</code>, <code>columnGap</code></td><td>GRID: <code>gridRowGap</code> / <code>gridColumnGap</code>; wrapped HORIZONTAL: <code>counterAxisSpacing</code> → <code>rowGap</code></td></tr>
+        <tr><td><code>borderRadius</code></td><td><code>cornerRadius</code>, else <code>rectangleCornerRadii[0]</code></td></tr>
+        <tr><td><code>borderWidth</code>, <code>borderColor</code></td><td>Widest of <code>individualStrokeWeights</code> (else <code>strokeWeight</code>); first visible solid stroke</td></tr>
+        <tr><td><code>backgroundColor</code></td><td>First visible solid fill of a non-text node</td></tr>
+        <tr><td><code>color</code> and font fields</td><td>First visible TEXT descendant: fills, <code>style.fontFamily/fontSize/fontWeight/lineHeightPx/letterSpacing</code></td></tr>
+        <tr><td><code>textAlign</code></td><td><code>textAlignHorizontal</code>, on TEXT nodes only</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 7 -->
+<section id="browser">
+  <span class="num">7 · Browser inspection</span>
+  <h2>How actual values are measured</h2>
+  <p class="lead"><code>inspectUI()</code> opens a fresh browser context per viewport (<code>deviceScaleFactor: 1</code>), loads the page with <code>waitUntil: "networkidle"</code> (30 s timeout), and runs one <code>page.evaluate</code> that reads only the requested selectors. Results are memoized for 30 s per URL + viewport + selectors.</p>
+  <div class="two">
+    <div class="card tablewrap"><h3>Normalization rules</h3>
+      <table><tbody>
+        <tr><td><code>width/height/x/y</code></td><td><code>getBoundingClientRect()</code>; x/y include scroll offset</td></tr>
+        <tr><td><code>gap</code></td><td>Flex only: <code>column-gap</code> for row direction, <code>row-gap</code> for column direction</td></tr>
+        <tr><td><code>rowGap/columnGap</code></td><td>Flex and grid containers</td></tr>
+        <tr><td><code>border*</code></td><td>Widest visible side (style not <code>none</code>/<code>hidden</code>) and its color</td></tr>
+        <tr><td><code>textAlign</code></td><td>Omitted on flex/grid containers; <code>start</code> = left</td></tr>
+        <tr><td><code>lineHeight</code></td><td><code>normal</code> → 1.2 × font size</td></tr>
+        <tr><td><code>letterSpacing</code></td><td><code>normal</code> → 0</td></tr>
+        <tr><td>colors</td><td><code>rgb()/rgba()</code> → lowercase hex</td></tr>
+        <tr><td>numbers</td><td>Rounded to 2 decimals</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card"><h3>Accessibility (deep mode or <code>accessibility: true</code>)</h3>
+      <p style="margin:0 0 10px">axe-core is injected into the page and run once per component with <code>include: [selector]</code>, innermost component first. A failing node is reported once, on the most specific component.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>axe impact</th><th>Finding</th></tr></thead>
+        <tbody>
+          <tr><td>critical, serious</td><td>FAIL / high</td></tr>
+          <tr><td>moderate</td><td>WARNING / medium</td></tr>
+          <tr><td>minor</td><td>WARNING / low</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">A selector with no match becomes <code>property: "element"</code>, FAIL / high.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section id="rules">
+  <span class="num">8 · Rules engine</span>
+  <h2>How a mismatch is graded (<code>compareProps</code>)</h2>
+  <p class="lead">Only props present on the expected side are compared, limited to <code>quickProperties</code> in quick mode. Component-level <code>tolerances</code> override the global ones.</p>
+  <div class="card">
+    <h3>Numeric props: |expected − actual| against tolerance t</h3>
+    <div class="scale" aria-hidden="true"><div class="p">pass</div><div class="w">WARNING · low</div><div class="m">FAIL · medium</div><div class="h">FAIL · high</div></div>
+    <div class="scale-l"><span>≤ t</span><span>≤ max(2t, t + 1)</span><span>beyond, relative ≤ 20%</span><span>relative &gt; 20%</span></div>
+  </div>
+  <div class="two gap">
+    <div class="card tablewrap"><h3>Default tolerances</h3>
+      <table>
+        <thead><tr><th>Category</th><th>t</th><th>Props</th></tr></thead>
+        <tbody>
+          <tr><td>size</td><td>2 px</td><td>width, height</td></tr>
+          <tr><td>position</td><td>4 px</td><td>x, y</td></tr>
+          <tr><td>spacing</td><td>1 px</td><td>padding*, gap, rowGap, columnGap, borderWidth</td></tr>
+          <tr><td>radius</td><td>1 px</td><td>borderRadius</td></tr>
+          <tr><td>fontSize</td><td>0</td><td>fontSize</td></tr>
+          <tr><td>lineHeight</td><td>1 px</td><td>lineHeight</td></tr>
+          <tr><td>letterSpacing</td><td>0.2 px</td><td>letterSpacing</td></tr>
+          <tr><td>fontWeight</td><td>0</td><td>fontWeight</td></tr>
+          <tr><td>color</td><td>4</td><td>color, backgroundColor, borderColor (max RGB channel delta, 0–255)</td></tr>
+          <tr><td>opacity</td><td>0.02</td><td>opacity</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card"><h3>Other rules</h3>
+      <ul style="margin:0;padding-left:20px">
+        <li><b>Colors:</b> distance ≤ t passes; ≤ 2t is WARNING/low; beyond is FAIL, high when distance &gt; 64. Two fully transparent colors are equal. An unparseable color (e.g. <code>oklch()</code>) is WARNING/low.</li>
+        <li><b>Text props:</b> <code>fontFamily</code> compares the first family, case-insensitive, quotes removed. <code>textAlign</code> treats <code>start</code>/<code>end</code> as <code>left</code>/<code>right</code>. Mismatch is FAIL/medium.</li>
+        <li><b>Missing actual value:</b> FAIL/medium.</li>
+        <li><b>Overall status:</b> any FAIL → <code>FAIL</code>; else any WARNING → <code>WARNING</code>; else <code>PASS</code>.</li>
+        <li><b>Output:</b> mismatches only. Passing checks are counted in <code>summary.checked</code>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section id="screens">
+  <span class="num">9 · Screenshot diff</span>
+  <h2>How two images are compared (<code>compareImages</code>)</h2>
+  <div class="card">
+    <div class="chain" id="chain2">
+      <div class="step"><span class="k">1</span><b>Reference</b><span>Component <code>reference</code> PNG, else Figma export of <code>figmaNodeId</code> (cached).</span></div>
+      <div class="step"><span class="k">2</span><b>Capture</b><span>Element screenshot with animations, transitions and caret disabled; reads the page background behind it.</span></div>
+      <div class="step"><span class="k">3</span><b>Flatten</b><span>Both images alpha-composited onto that background, so transparent Figma exports compare fairly.</span></div>
+      <div class="step"><span class="k">4</span><b>Overlap diff</b><span>pixelmatch on the overlapping area (<code>threshold</code> 0.1, anti-aliasing ignored).</span></div>
+      <div class="step"><span class="k">5</span><b>Score</b><span>Ratio = (diff pixels + non-overlap pixels) ÷ larger area; bounding box of red pixels.</span></div>
+    </div>
+    <div class="tablewrap gap"><table>
+      <thead><tr><th>Result</th><th>Condition</th><th>Severity in reports</th></tr></thead>
+      <tbody>
+        <tr><td>PASS</td><td>ratio ≤ <code>maxDiffRatio</code> (0.01) and same size</td><td>—</td></tr>
+        <tr><td>WARNING</td><td>ratio ≤ <code>maxDiffRatio</code> but sizes differ</td><td>low</td></tr>
+        <tr><td>FAIL</td><td>ratio &gt; <code>maxDiffRatio</code></td><td>high when ratio &gt; 0.1, else medium</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">The diff PNG is written to <code>outputDir/screenshots/</code>. The response carries only numbers and the diff box, never the image.</p>
+  </div>
+</section>
+
+<!-- 10 -->
+<section id="cache">
+  <span class="num">10 · Caching &amp; reports</span>
+  <h2>What is stored, where, and for how long</h2>
+  <div class="two">
+    <div class="card tablewrap"><h3>Caches</h3>
+      <table>
+        <thead><tr><th>What</th><th>Where</th><th>TTL</th></tr></thead>
+        <tbody>
+          <tr><td>Figma <code>/nodes</code> responses</td><td><code>cacheDir/*.json</code></td><td><code>cacheTtlHours</code> (24 h)</td></tr>
+          <tr><td>Figma PNG exports</td><td><code>cacheDir/*.png</code></td><td>Same</td></tr>
+          <tr><td>Browser inspection results</td><td>Process memory</td><td>30 s</td></tr>
+          <tr><td>Browser instance</td><td>Process memory</td><td>Process lifetime</td></tr>
+          <tr><td>Deno binary (code mode)</td><td><code>~/.cache/figma-design-validator/deno-2.9.6</code></td><td>Permanent</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Any tool takes <code>refresh: true</code> to skip the caches.</p>
+    </div>
+    <div class="card tablewrap"><h3>Report files (<code>writeReports</code>)</h3>
+      <table>
+        <thead><tr><th>File</th><th>For</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>report.html</code></td><td>People</td><td>Status banner, counts, issues by component, findings with color swatches and deltas, screenshot diffs, notes. No network needed.</td></tr>
+          <tr><td><code>report.json</code></td><td>Tools, CI</td><td>Same data as the tool response, findings sorted FAIL first by severity.</td></tr>
+          <tr><td><code>report.md</code></td><td>PRs, chat</td><td>Status line + findings table.</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Written by <code>generate_report</code> every time, and by <code>validate_layout</code> when the status is not PASS.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section id="codemode">
+  <span class="num">11 · Code mode internals</span>
+  <h2>Sandbox, IPC protocol and bridge</h2>
+  <p class="lead">Code mode adopts the regular server: it never re-registers tool handlers. Model code runs in a fresh Deno process per <code>execute_code</code>; its only capability is sending tool calls to the host, and every call passes the bridge.</p>
+  <div class="two">
+    <div class="card"><h3>Sandbox process</h3>
+<pre>deno run --no-prompt --no-remote --no-npm \
+  --no-config --no-lock --quiet \
+  --v8-flags=--max-old-space-size=<span class="s">128</span> main.ts
+<span class="c"># no --allow-* flags; env = { NO_COLOR, DENO_DIR,
+#   DENO_NO_UPDATE_CHECK } only (no FIGMA_TOKEN)</span>
+
+<span class="c"># temp dir per run:</span>
+main.ts  <span class="c"># prelude: IPC, console override, tools.*</span>
+code.ts  <span class="c"># export default async function (tools, callTool) {</span>
+         <span class="c"># &lt;model code on line 1&gt; }</span></pre>
+      <p class="note">Wrapping the model's code on line 1 keeps its line numbers exact, so stack traces map to <code>code.ts:line:col</code> with host frames removed.</p>
+    </div>
+    <div class="card"><h3>IPC protocol (JSON lines)</h3>
+<pre><span class="c">// sandbox → host (stdout)</span>
+{ t: <span class="s">"call"</span>, id, name, input }
+{ t: <span class="s">"log"</span>, s }                 <span class="c">// console.*</span>
+{ t: <span class="s">"done"</span>, value }             <span class="c">// JSON of return value</span>
+{ t: <span class="s">"error"</span>, stack }
+<span class="c">// host → sandbox (stdin)</span>
+{ id, ok: <span class="k">true</span>,  value }
+{ id, ok: <span class="k">false</span>, error }
+<span class="c">// any non-JSON stdout line is treated as a log line</span></pre>
+      <p class="note">Every policy check runs on the host, so code that forges messages gains nothing it couldn't do through <code>tools.*</code>.</p>
+    </div>
+  </div>
+  <div class="card gap"><h3>Bridge checks, in order (<code>createBridge</code>)</h3>
+    <div class="chain" id="chain3">
+      <div class="step"><span class="k">1</span><b>Tool exists</b><span>Name is in the upstream's live tool list.</span></div>
+      <div class="step"><span class="k">2</span><b>Allow / deny</b><span><code>allowTools</code>, <code>denyTools</code> from the policy file.</span></div>
+      <div class="step"><span class="k">3</span><b>Schema</b><span>ajv validates input against the tool's JSON Schema.</span></div>
+      <div class="step"><span class="k">4</span><b>URLs</b><span><code>urlArgs</code> and any <code>http(s)://</code> string: host must be localhost, 127.0.0.1 or [::1].</span></div>
+      <div class="step"><span class="k">5</span><b>Paths</b><span><code>pathArgs</code> must resolve inside the working directory.</span></div>
+      <div class="step"><span class="k">6</span><b>Side effects</b><span>Not read-only or destructive → ask via MCP elicitation; deny if unsupported.</span></div>
+      <div class="step"><span class="k">7</span><b>Forward</b><span><code>callTool</code> to the upstream; JSON text is parsed before returning.</span></div>
+    </div>
+  </div>
+  <div class="two gap">
+    <div class="card tablewrap"><h3>Limits (defaults, configurable)</h3>
+      <table><tbody>
+        <tr><td>Timeout</td><td>30,000 ms, then SIGKILL</td></tr>
+        <tr><td>Heap</td><td>128 MB (V8 old space)</td></tr>
+        <tr><td>Output</td><td>8,192 bytes, then <code>…[truncated N bytes]</code></td></tr>
+        <tr><td>Host log buffer</td><td>2 × output limit; the rest is counted, not stored</td></tr>
+        <tr><td>Tool calls</td><td>50 per run</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card"><h3>Typed wrappers</h3>
+      <p style="margin:0 0 10px"><code>--codemode generate</code> connects to the server, reads <code>listTools()</code>, and writes one file per tool to <code>servers/&lt;server&gt;/</code>: an input type converted from the JSON Schema, the description as JSDoc, and a function that only calls <code>callTool(name, input)</code>.</p>
+      <p style="margin:0"><code>search_tools</code> serves the same text, rendered from the live tool list at startup. <code>npm run codemode:check</code> fails CI when the committed wrappers are stale.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12 -->
+<section id="failures">
+  <span class="num">12 · Failure handling</span>
+  <h2>What happens when something goes wrong</h2>
+  <div class="card tablewrap">
+    <table>
+      <thead><tr><th>Failure</th><th>Behavior</th><th>What the client sees</th></tr></thead>
+      <tbody>
+        <tr><td>Config missing or invalid</td><td>zod parse fails before any work</td><td><code>isError</code> with the field path</td></tr>
+        <tr><td>Figma down, no token, node missing</td><td>Falls back to the next design source</td><td>Result plus a <code>warnings</code> entry</td></tr>
+        <tr><td>No expected values at all</td><td>Component compared on nothing</td><td>Warning: "no expected values from any source"</td></tr>
+        <tr><td>No browser installed</td><td>Tries Chrome, Edge, then installs Chromium once</td><td>Slower first call; error with the install command if all fail</td></tr>
+        <tr><td>Page unreachable</td><td><code>page.goto</code> fails after 30 s</td><td><code>isError</code> with the navigation error</td></tr>
+        <tr><td>Selector matches nothing</td><td>Recorded as a finding</td><td><code>element</code> FAIL / high</td></tr>
+        <tr><td>No screenshot reference</td><td>Screenshot step skipped</td><td>WARNING: "No reference image"</td></tr>
+        <tr><td>Code: syntax or runtime error</td><td>Stack mapped to the model's code</td><td><code>isError</code> with <code>code.ts:line:col</code></td></tr>
+        <tr><td>Code: timeout, out of memory</td><td>Deno process killed</td><td>"timed out after …" / "memory limit … exceeded"</td></tr>
+        <tr><td>Code: blocked call</td><td>Bridge throws inside the code</td><td>Catchable error, e.g. "URL host … is not allowed"</td></tr>
+        <tr><td>Deno install fails</td><td>Memoized promise cleared for a retry</td><td><code>isError</code>; next call tries again</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 13 -->
+<section id="security">
+  <span class="num">13 · Security</span>
+  <h2>Trust boundaries</h2>
+  <div class="three">
+    <div class="card"><h3>App source is never edited</h3><p style="margin:0;color:var(--muted)">Writes go only to <code>cacheDir</code>, <code>outputDir</code> and <code>*.draft.json</code>. The server's instructions tell the client to get approval before code changes.</p></div>
+    <div class="card"><h3>Secrets stay put</h3><p style="margin:0;color:var(--muted)"><code>FIGMA_TOKEN</code> is read from the environment and sent only to <code>api.figma.com</code>. It never reaches the sandbox, which starts with an empty environment.</p></div>
+    <div class="card"><h3>Untrusted code is contained</h3><p style="margin:0;color:var(--muted)">Network, files, env, subprocesses, FFI and module downloads are blocked in Deno. Escape attempts are covered by tests (fetch, <code>node:fs</code>, <code>node:child_process</code>, <code>Deno.env</code>, <code>Deno.Command</code>, infinite loops, memory).</p></div>
+    <div class="card"><h3>Network by proxy is limited</h3><p style="margin:0;color:var(--muted)">From code, URL arguments may point only at local hosts, so code can't make the browser visit intranet or cloud-metadata addresses.</p></div>
+    <div class="card"><h3>Side effects need a person</h3><p style="margin:0;color:var(--muted)">From code, file-writing tools require MCP elicitation approval. As direct tools, they go through the client's own permission prompt.</p></div>
+    <div class="card"><h3>Trusted inputs</h3><p style="margin:0;color:var(--muted)">The config file is treated as the developer's own: a <code>baseUrl</code> read from it isn't host-checked.</p></div>
+  </div>
+</section>
+
+<!-- 14 -->
+<section id="build">
+  <span class="num">14 · Build &amp; release</span>
+  <h2>From source to <code>npx</code></h2>
+  <div class="two">
+    <div class="card tablewrap"><h3>Scripts</h3>
+      <table><tbody>
+        <tr><td><code>npm run build</code></td><td><code>tsc</code> → <code>dist/</code> (also runs on <code>prepare</code>)</td></tr>
+        <tr><td><code>npm test</code></td><td>Unit tests, Node's built-in runner, TypeScript run natively</td></tr>
+        <tr><td><code>npm run test:all</code></td><td>Build + unit + integration (77 tests), including real stdio sessions</td></tr>
+        <tr><td><code>npm run codemode:check</code></td><td>Fails if generated wrappers are stale</td></tr>
+        <tr><td><code>npm run bench:codemode</code></td><td>Regular vs code mode token benchmark</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card"><h3>Release path</h3>
+      <ol style="margin:0;padding-left:20px">
+        <li>Push to <code>main</code>: CI runs tests and the wrapper check.</li>
+        <li><code>npm publish</code>: <code>prepare</code> builds; 2FA approval releases it.</li>
+        <li>Users get it with <code>npx -y figma-design-validator</code>; the package ships <code>dist</code>, <code>docs</code>, <code>examples</code> (54 kB).</li>
+        <li>First code-mode run downloads Deno into the user cache.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">figma-design-validator 0.5.0 · Low-level design · <a href="system-design.html">High-level overview</a> · Source: github.com/VinodhDeva/figma-design-validator</div>
+</footer>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+// Lanes: [label, sublabel]. Messages: [from, to, label, caption] (from === to: self call; ret: dashed return).
+const FLOWS = {
+  regular: {
+    lanes: [['AI client', 'Claude Code · Kiro'], ['server.ts', 'MCP tools'], ['validate.ts', 'pipeline'], ['figma.ts', 'FigmaAdapter'], ['inspector.ts', 'Playwright'], ['compare/*', 'rules engine'], ['report/*', 'writers']],
+    msgs: [
+      [0, 1, 'tools/call validate_layout', 'The client sends <code>tools/call validate_layout</code> with <code>{ configPath, mode: "quick" }</code> over stdio.'],
+      [1, 1, 'loadConfig() + zod parse', '<code>loadConfig()</code> reads the JSON and validates it with zod, applying default tolerances, screenshot limits and quick properties.'],
+      [1, 2, 'runValidation(config, opts)', 'The tool hands off to <code>runValidation()</code>. Quick mode: first viewport only, <code>quickProperties</code> only, no screenshots, no axe.'],
+      [2, 3, 'inspect(comps) per viewport', 'For each viewport, <code>forViewport()</code> applies responsive overrides, then <code>FigmaAdapter.inspect()</code> resolves expected values.'],
+      [3, 3, 'cache → API → spec → inline', 'Figma cache (24 h) → <code>GET /v1/files/:key/nodes</code> → spec file → inline <code>expected</code>. A failing source becomes a warning, not an error.'],
+      [3, 2, 'specs + designSource', 'Returns normalized expected <code>StyleProps</code> per component, the source used, and any warnings.', 1],
+      [2, 4, 'inspectUI(url, viewport, targets)', 'Components are grouped by URL, so each page loads once per viewport.'],
+      [4, 4, 'goto networkidle · evaluate', 'Memo hit (30 s)? Otherwise: fresh context, <code>page.goto</code> with <code>networkidle</code>, one <code>page.evaluate</code> reading only the requested selectors.'],
+      [4, 2, 'actual StyleProps', 'Normalized actual values per component; missing selectors are flagged as <code>found: false</code>.', 1],
+      [2, 5, 'compareProps(expected, actual)', 'For each component: <code>compareProps()</code> with the component\'s effective tolerances.'],
+      [5, 2, 'findings (mismatches only)', 'Tolerance rules grade each prop; only WARNING and FAIL findings come back. Passes are counted.', 1],
+      [2, 2, 'summarize()', 'Builds <code>summary</code>: any FAIL → FAIL, else any WARNING → WARNING, else PASS.'],
+      [2, 1, 'ValidationRun', 'The run returns to the tool: summary, findings, design source, viewports, warnings.', 1],
+      [1, 6, 'writeReports() if not PASS', 'Status is not PASS, so <code>writeReports()</code> writes <code>report.html</code>, <code>report.json</code> and <code>report.md</code> to <code>outputDir</code>.'],
+      [1, 0, '{ status, summary, findings, report }', 'Compact JSON goes back: mismatches only, plus the path to <code>report.html</code>. Typically a few hundred tokens.', 1],
+    ],
+  },
+  code: {
+    lanes: [['AI client', 'sees 4 tools'], ['codemode/server', 'search · execute'], ['sandbox.ts', 'runner (host)'], ['Deno process', 'no permissions'], ['bridge.ts', 'policy'], ['upstream.ts', 'MCP client'], ['regular server', 'separate process']],
+    msgs: [
+      [0, 1, 'search_tools("inspect ui")', 'The client looks up the API: <code>search_tools</code> with <code>detail: "signature"</code>.'],
+      [1, 0, 'tools.inspectUi(input?: {…})', 'One-line signature rendered from the live <code>listTools()</code> of the regular server.', 1],
+      [0, 1, 'execute_code({ code })', 'The client sends TypeScript that calls <code>tools.inspectUi(…)</code> and filters the result.'],
+      [1, 2, 'runCode(code, tools, bridge, limits)', 'The server hands the code to the sandbox runner with the bridge and limits (30 s, 128 MB, 8 KB, 50 calls).'],
+      [2, 2, 'deno() · write main.ts + code.ts', 'Resolves Deno (installing it on first use), then writes the prelude and the wrapped code to a temp dir.'],
+      [2, 3, 'spawn deno run (no --allow-*)', 'Starts Deno with <code>--no-prompt --no-remote --no-npm</code>, a heap limit, and an empty environment. A timer will SIGKILL it at the timeout.'],
+      [3, 2, '{ t:"call", id, name, input }', 'The code calls <code>tools.inspectUi()</code>; the prelude writes a <code>call</code> message to stdout.'],
+      [2, 4, 'bridge(name, input)', 'The runner counts the call against <code>maxCalls</code> and passes it to the bridge.'],
+      [4, 4, 'exists · allow · schema · URL · path · gate', 'Seven checks in order: tool exists, allow/deny, ajv schema, URL hosts, paths, side-effect approval, then forward.'],
+      [4, 5, 'callTool(name, args)', 'Approved calls go to the upstream MCP client, the only <code>callTool</code> path.'],
+      [5, 6, 'tools/call inspect_ui', 'A normal MCP call to the regular server, which runs the same pipeline as regular mode.'],
+      [6, 5, 'result text (~70 KB)', 'The full result: about 70 KB for 1,000 rows.', 1],
+      [5, 4, 'CallResult', 'Errors (<code>isError</code>) are rethrown; JSON text is parsed.', 1],
+      [4, 2, 'parsed JSON', 'The parsed object returns to the runner.', 1],
+      [2, 3, '{ id, ok:true, value }', 'The runner writes the reply to the sandbox stdin; the promise in the model\'s code resolves.', 1],
+      [3, 3, 'filter rows in code', 'The 70 KB result stays in the sandbox. The code keeps only the rows that are wrong.'],
+      [3, 2, '{ t:"done", value }', 'The return value is serialized; logs were sent as <code>log</code> messages along the way.', 1],
+      [2, 1, 'output (≤ 8 KB, stack mapped)', 'Output is capped with a truncation marker; errors would be mapped to <code>code.ts:line:col</code>. The temp dir is removed.', 1],
+      [1, 0, '=> { rows: 1000, wrong: […] }', 'Only the filtered answer reaches the model: about 300 tokens instead of about 17,700.', 1],
+    ],
+  },
+};
+
+const svg = document.getElementById('seq');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let flow = 'regular', step = 0, playing = !reduce, run = 0, timer;
+const LW = 140, GAP = 150, TOP = 72, ROW = 38;
+const el = (n, a, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; return e; };
+const laneX = (i) => 20 + LW / 2 + i * GAP;
+
+function build() {
+  const f = FLOWS[flow];
+  const W = 40 + LW + (f.lanes.length - 1) * GAP, H = TOP + 30 + f.msgs.length * ROW + 20;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+  const band = el('rect', { class: 'band', x: 0, width: W, height: ROW, fill: 'rgba(109,63,224,.07)', id: 'band' });
+  svg.append(band);
+  f.lanes.forEach(([t, s], i) => {
+    const x = laneX(i);
+    svg.append(el('line', { class: 'life', x1: x, x2: x, y1: TOP, y2: H - 10 }));
+    const g = el('g', { class: 'lane' });
+    g.append(el('rect', { x: x - LW / 2, y: 12, width: LW, height: 50, rx: 10 }), el('text', { x, y: 34, 'text-anchor': 'middle' }, t), el('text', { class: 'sub', x, y: 50, 'text-anchor': 'middle' }, s));
+    svg.append(g);
+  });
+  f.msgs.forEach(([a, b, label, , ret], i) => {
+    const y = TOP + 34 + i * ROW, g = el('g', { class: 'msg' + (ret ? ' ret' : ''), id: 'm' + i });
+    const xa = laneX(a), xb = laneX(b);
+    if (a === b) {
+      g.append(el('path', { id: 'p' + i, d: `M${xa} ${y - 8} h34 v16 h-30` }), el('polygon', { points: `${xa + 4},${y + 8} ${xa + 12},${y + 4} ${xa + 12},${y + 12}` }));
+      g.append(el('text', { x: xa + 42, y: y + 4 }, label));
+    } else {
+      const dir = xb > xa ? 1 : -1;
+      g.append(el('line', { id: 'p' + i, x1: xa, y1: y, x2: xb - dir * 2, y2: y }), el('polygon', { points: `${xb},${y} ${xb - dir * 9},${y - 5} ${xb - dir * 9},${y + 5}` }));
+      g.append(el('text', { x: (xa + xb) / 2, y: y - 7, 'text-anchor': 'middle' }, label));
+    }
+    g.append(el('text', { class: 'no', x: Math.min(xa, xb) - (a === b ? 26 : 22), y: y + 4 }, String(i + 1)));
+    svg.append(g);
+  });
+  svg.append(el('circle', { id: 'dot', class: 'dot', r: 7, visibility: 'hidden' }));
+}
+
+function travel(path, ms, id) {
+  return new Promise((resolve) => {
+    const len = path.getTotalLength(), dot = svg.getElementById('dot'), t0 = performance.now();
+    dot.setAttribute('visibility', 'visible');
+    const frame = (now) => {
+      if (id !== run) return resolve(false);
+      const t = Math.min(1, (now - t0) / ms), k = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+      const p = path.getPointAtLength(len * k);
+      dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
+      t < 1 ? requestAnimationFrame(frame) : resolve(true);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+async function show(i) {
+  const f = FLOWS[flow];
+  step = (i + f.msgs.length) % f.msgs.length;
+  const id = ++run;
+  clearTimeout(timer);
+  f.msgs.forEach((_, k) => svg.getElementById('m' + k).setAttribute('class', 'msg' + (f.msgs[k][4] ? ' ret' : '') + (k < step ? ' done' : k === step ? ' on' : '')));
+  svg.getElementById('band').setAttribute('y', TOP + 34 + step * ROW - ROW / 2 - 2);
+  document.getElementById('capNum').textContent = step + 1;
+  document.getElementById('capText').innerHTML = f.msgs[step][3];
+  document.getElementById('count').textContent = `Message ${step + 1} of ${f.msgs.length}`;
+  const path = svg.getElementById('p' + step);
+  if (reduce) {
+    const p = path.getPointAtLength(path.getTotalLength()), dot = svg.getElementById('dot');
+    dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y); dot.setAttribute('visibility', 'visible');
+  } else if (!(await travel(path, 900, id))) return;
+  if (playing && id === run) timer = setTimeout(() => show(step + 1), 2300);
+}
+
+function setFlow(next) {
+  flow = next;
+  for (const k of ['regular', 'code']) document.getElementById('t-' + k).setAttribute('aria-selected', k === flow);
+  build(); show(0);
+}
+const playBtn = document.getElementById('play');
+const setPlaying = (v) => { playing = v; playBtn.textContent = v ? 'Pause' : 'Play'; };
+setPlaying(playing);
+playBtn.onclick = () => { setPlaying(!playing); playing ? show(step + 1) : clearTimeout(timer); };
+document.getElementById('next').onclick = () => { setPlaying(false); show(step + 1); };
+document.getElementById('prev').onclick = () => { setPlaying(false); show(step - 1); };
+document.getElementById('t-regular').onclick = () => setFlow('regular');
+document.getElementById('t-code').onclick = () => setFlow('code');
+setFlow('regular');
+
+// Light up decision chains one step at a time when they scroll into view.
+const light = (chain) => [...chain.children].forEach((s, i) => setTimeout(() => s.classList.add('lit'), reduce ? 0 : i * 450));
+const chains = document.querySelectorAll('.chain');
+'IntersectionObserver' in window
+  ? chains.forEach((c) => new IntersectionObserver((es, o) => es.some((e) => e.isIntersecting) && (light(c), o.disconnect()), { threshold: 0.3 }).observe(c))
+  : chains.forEach(light);
+</script>
+</body>
+</html>
